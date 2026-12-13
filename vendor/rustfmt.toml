@@ -1,0 +1,2 @@
+# The vendored projects keep their upstream (default) formatting, so `cargo fmt --all`,
+# which also formats path dependencies, leaves them unchanged. See README.md.

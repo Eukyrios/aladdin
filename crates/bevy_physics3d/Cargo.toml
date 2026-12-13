@@ -1,0 +1,72 @@
+[package]
+name = "bevy_physics3d"
+version = "0.20.0"
+edition = "2021"
+description = "Built-in 3D rigid-body and soft-body physics for Bevy, powered by Rapier"
+license = "Apache-2.0"
+repository = "https://github.com/bevyengine/bevy"
+publish = false
+
+# The source is the vendored, unmodified `bevy_rapier` tree shared with `bevy_physics2d`.
+# See `vendor/README.md`.
+[lib]
+path = "../../vendor/bevy_rapier/src/lib.rs"
+required-features = ["dim3"]
+
+[features]
+# Only the dimension is on by default: `bevy_internal` enables the rendering, picking and
+# serialization extras when the matching Bevy features are enabled, so a headless build with
+# physics does not pull in the renderer.
+default = ["dim3"]
+dim3 = []
+async-collider = [
+  "bevy/bevy_asset",
+  "bevy/bevy_world_serialization",
+  "bevy/bevy_render",
+  "bevy/bevy_image",
+]
+debug-render-3d = [
+  "bevy/bevy_core_pipeline",
+  "bevy/bevy_pbr",
+  "bevy/bevy_gizmos",
+  "bevy/bevy_asset",
+  "rapier3d/debug-render",
+]
+picking-backend = ["bevy/bevy_picking", "bevy/bevy_render"]
+to-bevy-mesh = ["bevy/bevy_render", "bevy/bevy_asset"]
+serde-serialize = ["rapier3d/serde-serialize", "bevy/serialize", "dep:serde"]
+# Solver options, forwarded to Rapier.
+block-solver = ["rapier3d/block-solver"]
+enhanced-determinism = ["rapier3d/enhanced-determinism"]
+fem = ["rapier3d/fem"]
+parallel = ["rapier3d/parallel"]
+profiler = ["rapier3d/profiler"]
+solver-bounds-checks = ["rapier3d/solver-bounds-checks"]
+unsync-callbacks = ["rapier3d/unsync-callbacks"]
+# Aliases kept so the vendored source's own `cfg`s resolve.
+debug-render = ["debug-render-3d"]
+rapier-debug-render = ["rapier3d/debug-render"]
+
+[dependencies]
+# The vendored source is written against the `bevy` umbrella crate, which cannot be a dependency
+# here (it would be a cycle). `bevy_physics_support` re-exports the subcrates under the same paths.
+bevy = { package = "bevy_physics_support", path = "../bevy_physics_support", version = "0.20.0", default-features = false, features = ["std"] }
+bitflags = "2.10.0"
+log = "0.4"
+nalgebra = { version = "0.35", features = ["convert-glam033"] }
+rapier3d = { path = "../../vendor/rapier/rapier3d", version = "0.36.1" }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+approx = "0.5.1"
+serde_json = "1.0"
+
+[lints.rust]
+unsafe_code = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = [
+  'cfg(docsrs_dep)',
+  'cfg(feature, values("dim2", "debug-render-2d", "urdf", "mjcf", "meshloader"))',
+] }
+
+[package.metadata.docs.rs]
+features = ["debug-render-3d", "serde-serialize"]

@@ -1,0 +1,30 @@
+[package]
+name = "bevy_physics_remote"
+version = "0.20.0"
+edition = "2024"
+description = "Bevy Remote Protocol methods giving tools (such as the MCP bridge) deep access to the built-in physics"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/bevyengine/bevy"
+publish = false
+
+[features]
+default = []
+# Each dimension's methods are compiled only when its physics crate is enabled.
+dim2 = ["dep:bevy_physics2d"]
+dim3 = ["dep:bevy_physics3d"]
+
+[dependencies]
+bevy_app = { path = "../bevy_app", version = "0.20.0" }
+bevy_ecs = { path = "../bevy_ecs", version = "0.20.0" }
+bevy_math = { path = "../bevy_math", version = "0.20.0" }
+bevy_remote = { path = "../bevy_remote", version = "0.20.0", default-features = false }
+bevy_transform = { path = "../bevy_transform", version = "0.20.0" }
+bevy_physics2d = { path = "../bevy_physics2d", version = "0.20.0", optional = true, default-features = false, features = ["dim2"] }
+bevy_physics3d = { path = "../bevy_physics3d", version = "0.20.0", optional = true, default-features = false, features = ["dim3"] }
+serde_json = "1.0.140"
+
+[dev-dependencies]
+bevy_time = { path = "../bevy_time", version = "0.20.0" }
+
+[lints]
+workspace = true

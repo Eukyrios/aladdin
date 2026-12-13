@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "bevy": {
+      "type": "stdio",
+      "command": "cargo",
+      "args": [
+        "run",
+        "--quiet",
+        "--manifest-path",
+        "${BEVY_ENGINE_ROOT:-.}/Cargo.toml",
+        "-p",
+        "bevy_mcp"
+      ],
+      "env": {
+        "BEVY_ENGINE_ROOT": "${BEVY_ENGINE_ROOT:-.}",
+        "BEVY_PROJECT_ROOT": "${BEVY_PROJECT_ROOT:-.}",
+        "BEVY_MCP_ENABLE_WRITES": "true"
+      }
+    }
+  }
+}

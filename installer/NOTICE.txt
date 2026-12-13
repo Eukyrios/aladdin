@@ -1,0 +1,31 @@
+Aladdin
+
+Aladdin is a Rust game engine built from these open-source projects:
+
+  Bevy (game engine)              MIT OR Apache-2.0
+  Rapier and Parry (physics)      Apache-2.0
+
+Their full license texts are installed with the engine source
+(LICENSE-MIT and LICENSE-APACHE files).
+
+What Setup does
+
+  - Installs the engine source and two tools: `aladdin` (create, run and
+    build games) and `bevy_mcp` (lets an AI assistant read and change your
+    running games).
+  - Installs Rust with rustup if it is missing, and the Rust version every
+    Aladdin game builds with.
+  - Installs Microsoft's C++ build tools if they are missing. They are
+    Microsoft software under Microsoft's license, which Setup shows you
+    before installing them.
+  - Compiles the engine once. This takes a while (roughly 30-40 minutes on
+    a 16 GB laptop, less with more memory). After it, a new project takes
+    under a minute.
+
+Afterwards, in a terminal:
+
+  aladdin new my-game
+  cd my-game
+  aladdin run
+
+Setup needs an internet connection for Rust and the build tools.

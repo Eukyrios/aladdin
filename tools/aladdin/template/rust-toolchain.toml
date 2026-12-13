@@ -1,0 +1,5 @@
+# The Rust version this game builds with. Every Aladdin project uses the same
+# one, so they all share the engine compiled when Aladdin was installed; with
+# another version, the engine compiles again.
+[toolchain]
+channel = "{{rust}}"

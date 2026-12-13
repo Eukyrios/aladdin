@@ -1,0 +1,18 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2024"
+
+# Keeps this project out of any cargo workspace it is created inside.
+[workspace]
+
+[dependencies]
+# The Aladdin engine this project was created with. `bevy_remote` lets tools,
+# and an AI through the MCP bridge, read and change the running game.
+bevy = { path = '{{engine}}', features = ["bevy_remote"] }
+
+# The engine and its dependencies compile optimised, so the game runs at a
+# usable speed; your own code stays unoptimised, so it rebuilds fast.
+[profile.dev.package."*"]
+opt-level = 2
+debug = "line-tables-only"

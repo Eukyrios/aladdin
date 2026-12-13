@@ -1,0 +1,22 @@
+[package]
+name = "aladdin"
+version = "0.20.0"
+edition = "2024"
+description = "Aladdin's command-line tool: new projects, runs with a memory-aware job count, and the one-time engine build"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "aladdin"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1.0.140"
+# Free memory, which decides how many crates compile at once.
+sysinfo = { version = "0.39.5", default-features = false, features = ["system"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

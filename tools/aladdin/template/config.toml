@@ -1,0 +1,4 @@
+# Every Aladdin project builds into one shared folder, so the engine compiled
+# once is reused by all of them. Delete this to give the project its own.
+[build]
+target-dir = '{{target}}'
