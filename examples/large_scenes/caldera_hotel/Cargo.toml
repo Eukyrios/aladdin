@@ -13,3 +13,6 @@ bevy = { path = "../../../", features = [
 mipmap_generator = { path = "../mipmap_generator" }
 
 argh = "0.1.12"
+
+# Explicitly keeps the crate's own lint settings (silences cargo's missing_lints_inheritance warning).
+[lints]

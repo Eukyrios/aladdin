@@ -24,3 +24,6 @@ harness = false
 [[test]]
 name = "remote"
 harness = false
+
+# Explicitly keeps the crate's own lint settings (silences cargo's missing_lints_inheritance warning).
+[lints]
