@@ -1,0 +1,98 @@
+# Builds Aladdin-Setup-<version>.exe on Windows and publishes it on GitHub.
+#
+# - Every push to main that changes code rebuilds the installer and replaces
+#   the one in the "latest" release. Pushes that only touch docs (*.md, docs/)
+#   are skipped.
+# - Pushing a version tag also makes a permanent release for that version:
+#     git tag v0.21.0
+#     git push origin v0.21.0
+# - The Actions tab can run it by hand too ("Aladdin installer", "Run workflow").
+
+name: Aladdin installer
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer push replaces a build of main that is still running.
+concurrency:
+  group: aladdin-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      # Everything the build prints also goes to build-log.txt, kept as the run's artifact.
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 *>&1 | Tee-Object -FilePath build-log.txt
+          exit $LASTEXITCODE
+
+      - name: Save the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build-log.txt
+
+      # The "latest" release always holds the installer built from the newest main.
+      - name: Move the latest tag to this commit
+        if: github.ref_type == 'branch'
+        shell: pwsh
+        run: |
+          git tag -f latest
+          git push -f origin latest
+
+      - name: Publish the latest installer
+        if: github.ref_type == 'branch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Aladdin (latest build)
+          prerelease: true
+          body: |
+            Built automatically from the newest code on main (${{ github.sha }}).
+            Download **Aladdin-Setup-*.exe** below and run it. It installs Rust and the
+            Microsoft C++ build tools if they are missing, then compiles the engine once.
+            After that, open a terminal in your game folder and type `aladdin run`.
+          files: installer/out/Aladdin-Setup-*.exe
+          fail_on_unmatched_files: true
+
+      - name: Publish the version release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Aladdin ${{ github.ref_name }}
+          body: |
+            Download **Aladdin-Setup-*.exe** below and run it. It installs Rust and the
+            Microsoft C++ build tools if they are missing, then compiles the engine once.
+            After that, open a terminal in your game folder and type `aladdin run`.
+          files: installer/out/Aladdin-Setup-*.exe
+          fail_on_unmatched_files: true

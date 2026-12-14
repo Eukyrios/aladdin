@@ -114,8 +114,9 @@ begin
       '-requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 ' +
       '-property installationPath > "' + Output + '""',
       '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
-    Result := LoadStringsFromFile(Output, Lines) and (GetArrayLength(Lines) > 0)
-      and (Trim(Lines[0]) <> '');
+    if LoadStringsFromFile(Output, Lines) then
+      if GetArrayLength(Lines) > 0 then
+        Result := Trim(Lines[0]) <> '';
 end;
 
 { Whether the user's PATH lacks Dir. }
@@ -190,8 +191,8 @@ begin
       try
         DownloadPage.Download;
       except
-        SuppressibleMsgBox('Download failed: ' + GetExceptionMessage +
-          #13#10'Check the internet connection and try again.', mbCriticalError, MB_OK, IDOK);
+        SuppressibleMsgBox('Download failed: ' + GetExceptionMessage + #13#10 +
+          'Check the internet connection and try again.', mbCriticalError, MB_OK, IDOK);
         Result := False;
       end;
     finally
@@ -205,6 +206,8 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
+  Ran: Boolean;
+  Params: String;
 begin
   Result := '';
   { The build tools come first: rustup-init offers to install Visual Studio
@@ -212,23 +215,31 @@ begin
   if NeedBuildTools then
   begin
     WizardForm.PreparingLabel.Caption := 'Installing the Microsoft C++ build tools (this can take a while)...';
-    if not Exec(ExpandConstant('{tmp}\vs_BuildTools.exe'),
-        '--passive --wait --norestart --nocache ' +
-        '--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended',
-        '', SW_SHOW, ewWaitUntilTerminated, Code) or ((Code <> 0) and (Code <> 3010)) then
+    Params := '--passive --wait --norestart --nocache ' +
+      '--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended';
+    Ran := Exec(ExpandConstant('{tmp}\vs_BuildTools.exe'), Params, '', SW_SHOW,
+      ewWaitUntilTerminated, Code);
+    { 740: the program asks to run as administrator, which only the shell can start. }
+    if not Ran and (Code = 740) then
+      Ran := ShellExec('', ExpandConstant('{tmp}\vs_BuildTools.exe'), Params, '', SW_SHOW,
+        ewWaitUntilTerminated, Code);
+    if Ran and (Code = 3010) then
+      NeedsRestart := True;
+    { The installer's own exit code is not always available, so ask vswhere. }
+    if not HasBuildTools() then
     begin
-      Result := 'Installing the Microsoft C++ build tools failed (code ' + IntToStr(Code) + ').';
+      Result := 'Installing the Microsoft C++ build tools failed (code ' + IntToStr(Code) + '). ' +
+        'Install Visual Studio Build Tools with the "Desktop development with C++" ' +
+        'workload yourself, then run Setup again.';
       Exit;
     end;
-    if Code = 3010 then
-      NeedsRestart := True;
   end;
 
   if NeedRustup then
   begin
     WizardForm.PreparingLabel.Caption := 'Installing Rust...';
     if not Exec(ExpandConstant('{tmp}\rustup-init.exe'),
-        '-y --default-toolchain none --profile minimal',
+        '-y --default-toolchain {#RustVersion} --profile minimal',
         '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
     begin
       Result := 'Installing Rust (rustup) failed (code ' + IntToStr(Code) + ').';
@@ -271,11 +282,10 @@ end;
 
 procedure PrepareEngine();
 var
-  Logs, ProgressFile, ExitFile, Prepare, State, Count, Crate, Message: String;
+  Logs, ProgressFile, ExitFile, Prepare, State, Count, Crate, Reason: String;
   Exited: Boolean;
   Lines: TArrayOfString;
-  Code, Done, Total, Seconds: Integer;
-  Started: Cardinal;
+  Code, Done, Total, Seconds, Ticks: Integer;
 begin
   Logs := ExpandConstant('{app}\logs');
   ForceDirectories(Logs);
@@ -297,13 +307,16 @@ begin
   end;
 
   PreparePage.Show;
-  Started := GetTickCount;
+  Ticks := 0;
   State := 'starting';
   try
     while (State <> 'done') and (State <> 'failed') and (State <> 'stopped') do
     begin
       Sleep(250);
-      Seconds := Integer((GetTickCount - Started) div 1000);
+      { Pascal Script has no clock: count the 250 ms waits, and prefer the
+        build's own elapsed time once the progress file has it. }
+      Ticks := Ticks + 1;
+      Seconds := Ticks div 4;
       Exited := FileExists(ExitFile);
       if LoadStringsFromFile(ProgressFile, Lines) then
       begin
@@ -311,13 +324,14 @@ begin
         Done := StrToIntDef(Field(Lines, 'done'), 0);
         Total := StrToIntDef(Field(Lines, 'total'), 0);
         Crate := Field(Lines, 'crate');
-        Message := Field(Lines, 'message');
+        Reason := Field(Lines, 'message');
+        Seconds := StrToIntDef(Field(Lines, 'elapsed'), Seconds);
       end;
       { Ended without saying how: it crashed or could not start. }
       if Exited and (State <> 'done') and (State <> 'failed') and (State <> 'stopped') then
       begin
         State := 'failed';
-        Message := 'the engine build program stopped unexpectedly';
+        Reason := 'the engine build program stopped unexpectedly';
       end;
       if (Total > 0) and (Done <= Total) then
       begin
@@ -340,7 +354,7 @@ begin
   end;
 
   if State <> 'done' then
-    MsgBox('The engine build did not finish: ' + Message + #13#10#13#10 +
+    MsgBox('The engine build did not finish: ' + Reason + #13#10#13#10 +
       'The full log is ' + Logs + '\prepare.txt.log. Run Aladdin Setup again ' +
       'to continue; it picks up where it stopped.', mbError, MB_OK);
 end;
@@ -360,10 +374,13 @@ var
 begin
   if not RegQueryStringValue(HKCU, 'Environment', 'Path', Path) then
     Exit;
-  P := Pos(';' + Uppercase(Dir), Uppercase(Path));
+  { Compare with a separator on both sides, so the first and last entries match too. }
+  Path := ';' + Path + ';';
+  P := Pos(';' + Uppercase(Dir) + ';', Uppercase(Path));
   if P > 0 then
   begin
     Delete(Path, P, Length(Dir) + 1);
+    Path := Copy(Path, 2, Length(Path) - 2);
     RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Path);
   end;
 end;
