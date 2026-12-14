@@ -43,6 +43,12 @@ OutputBaseFilename=Aladdin-Setup-{#AppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+; Aladdin's lamp icon: on Setup.exe, in the top-right corner of each page, on the
+; welcome/finish panel, and in Windows' list of installed apps.
+SetupIconFile=aladdin.ico
+WizardSmallImageFile=wizard-small.png
+WizardImageFile=wizard-large.png
+UninstallDisplayIcon={app}\aladdin.ico
 InfoBeforeFile={#Staging}\NOTICE.txt
 UninstallDisplayName=Aladdin {#AppVersion}
 ChangesEnvironment=yes
@@ -50,16 +56,18 @@ SetupLogging=yes
 
 [Tasks]
 Name: "path"; Description: "Add the aladdin command to PATH (recommended)"
+Name: "defender"; Description: "Build faster: have Microsoft Defender skip scanning Aladdin's build folder (asks for administrator permission)"; Flags: unchecked
 
 [Files]
 Source: "{#Staging}\engine\*"; DestDir: "{app}\engine"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Staging}\bin\*"; DestDir: "{#BinDir}"; Flags: ignoreversion
 Source: "{#Staging}\NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "aladdin.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; A copy of this installer, to repair or prepare the engine again later.
 Source: "{srcexe}"; DestDir: "{app}"; DestName: "Aladdin-Setup.exe"; Flags: external ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Aladdin Terminal"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoExit -Command ""$env:Path = '{#BinDir};' + $env:Path; aladdin --help"""; WorkingDir: "{userdocs}"
+Name: "{autoprograms}\Aladdin Terminal"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoExit -Command ""$env:Path = '{#BinDir};' + $env:Path; aladdin --help"""; WorkingDir: "{userdocs}"; IconFilename: "{app}\aladdin.ico"
 Name: "{autoprograms}\Aladdin Setup (repair)"; Filename: "{app}\Aladdin-Setup.exe"
 
 [Registry]
@@ -359,10 +367,29 @@ begin
       'to continue; it picks up where it stopped.', mbError, MB_OK);
 end;
 
+{ Defender scans every file the compiler writes, which can double a build's
+  time. Only the shared build folder is excluded, and only if the user ticks it. }
+procedure ExcludeBuildFolder();
+var
+  Data: String;
+  Code: Integer;
+begin
+  Data := ExpandConstant('{localappdata}\Aladdin');
+  ForceDirectories(Data);
+  if not ShellExec('runas', 'powershell.exe',
+      '-NoProfile -ExecutionPolicy Bypass -Command "Add-MpPreference -ExclusionPath ''' + Data + '''"',
+      '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Log('Could not add the Defender exclusion (code ' + IntToStr(Code) + ').');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
+  begin
+    if WizardIsTaskSelected('defender') then
+      ExcludeBuildFolder();
     PrepareEngine();
+  end;
 end;
 
 { --- Uninstall -------------------------------------------------------- }
